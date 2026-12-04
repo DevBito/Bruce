@@ -8,6 +8,7 @@
 #include "modules/others/ibutton.h"
 #include "modules/others/mic.h"
 #include "modules/others/qrcode_menu.h"
+#include "modules/others/systeminfo.h"
 #include "modules/others/tururururu.h"
 #include "modules/others/u2f.h"
 // Removed: #include "modules/others/timer.h"
@@ -15,6 +16,7 @@
 void OthersMenu::optionsMenu() {
     options = {
         {"QRCodes",      qrcode_menu                  },
+        {"System Info",  systeminfo_setup             },
         {"Megalodon",    shark_setup                  },
 
 #if defined(HAS_MICROPHONE)
