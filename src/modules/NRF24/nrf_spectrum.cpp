@@ -9,9 +9,10 @@ uint8_t channel[CHANNELS];
 // The RPD accumulator settles toward 125, so that is full scale for the plot.
 #define NRF_FULL_SCALE 125
 
-// Leituras de RPD por canal em cada varredura: >1 da amplitude (0..N) em vez de
-// 1 bit, distinguindo sinal forte de fraco. Mais amostras = varredura mais lenta.
-#define NRF_SAMPLES_PER_CH 4
+// Janela de escuta por canal. 128us e o valor classico dos scanners de nRF24
+// (CE alto por ~128us e le o RPD). A "amplitude" NAO vem de varias leituras por
+// canal (isso so adiciona liga-desliga do radio e atrapalha o RPD): vem da media
+// entre frames la embaixo, que converge pra ocupacao do canal ao longo do tempo.
 #define NRF_DWELL_US 128
 
 // Sweeps the whole 2.4GHz band once and updates the smoothed per-channel
@@ -24,18 +25,16 @@ String scanChannels(bool web) {
 
     for (int i = 0; i < CHANNELS; i++) {
         NRFradio.setChannel(i);
+        NRFradio.startListening();
+        delayMicroseconds(NRF_DWELL_US);
+        NRFradio.stopListening();
 
-        // Varias leituras curtas: conta quantas detectam potencia (0..N).
-        int hits = 0;
-        for (int s = 0; s < NRF_SAMPLES_PER_CH; s++) {
-            NRFradio.startListening();
-            delayMicroseconds(NRF_DWELL_US);
-            NRFradio.stopListening();
-            if (NRFradio.testRPD()) hits++;
-        }
-        int level = (hits * NRF_FULL_SCALE) / NRF_SAMPLES_PER_CH; // 0..125
-
-        channel[i] = (channel[i] * 3 + level) / 4;
+        // 1 bit por varredura: qualquer deteccao de potencia vira pico full-scale.
+        // A amplitude emerge da media entre frames abaixo (ocupacao ao longo do
+        // tempo). Media POR frame (varias leituras rapidas) so churna o radio e
+        // deixava o RPD sem latchar -> trace preso no piso de ruido.
+        int rpd = NRFradio.testRPD() ? NRF_FULL_SCALE : 0;
+        channel[i] = (channel[i] * 3 + rpd) / 4;
         rpdValues[i] = channel[i];
     }
 
