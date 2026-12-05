@@ -153,6 +153,20 @@ jobs:
             ${{ runner.os }}-pio-${{ env.SELECTED_ENV }}-${{ hashFiles('platformio.ini') }}
             ${{ runner.os }}-pio-${{ env.SELECTED_ENV }}-
 
+      # Cache dos objetos compilados (.o + .sconsign) para build incremental.
+      # github.sha na key -> salva um cache novo a cada commit; restore-keys puxa
+      # o mais recente anterior pra reaproveitar o que nao mudou. O PlatformIO usa
+      # decider MD5-timestamp, entao arquivos iguais nao recompilam mesmo com mtime
+      # novo do checkout. hashFiles(platformio.ini) invalida se flags/plataforma mudarem.
+      - name: PIO build cache (objetos incrementais)
+        uses: actions/cache@v4
+        with:
+          path: .pio/build
+          key: ${{ runner.os }}-pioboot-${{ env.SELECTED_ENV }}-${{ hashFiles('platformio.ini') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-pioboot-${{ env.SELECTED_ENV }}-${{ hashFiles('platformio.ini') }}-
+            ${{ runner.os }}-pioboot-${{ env.SELECTED_ENV }}-
+
       - name: Install dependencies
         run: |
           pip install requests esptool intelhex
