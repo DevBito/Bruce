@@ -37,10 +37,11 @@ constexpr bool FORCE_RADIO_TEARDOWN_ON_SWITCH = false;
 constexpr bool FORCE_RADIO_TEARDOWN_ON_SWITCH = true;
 #endif
 #else
-// Fix "Low RAM" ao trocar entre funcoes BLE (e WiFi->BLE): era false. Com true,
-// toda entrada BLE chama stopBLEStack() + derruba WiFi antes de checar a RAM DMA
-// interna, liberando o stack da funcao anterior. (switch estava off por "untested")
-constexpr bool FORCE_RADIO_TEARDOWN_ON_SWITCH = true;
+// Mantido false: o teardown (deinit/reinit do stack a cada troca de funcao BLE)
+// nao resolveu o Low RAM e so adicionava churn/fragmentacao. A causa real era a
+// RAM DMA interna apertada no boot, tratada liberando os 64 KB do SDR
+// (-DBRUCE_NO_SDR_JAMMER no env do board).
+constexpr bool FORCE_RADIO_TEARDOWN_ON_SWITCH = false;
 #endif
 
 bool ble_scan_setup();
