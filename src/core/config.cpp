@@ -456,13 +456,15 @@ void BruceConfig::saveFile() {
     };
 
     // Serialize JSON to file
-    serializeJsonPretty(jsonDoc, Serial);
     if (serializeJsonPretty(jsonDoc, file) < 5) log_e("Failed to write config file");
     else log_i("config file written successfully");
 
     file.close();
 
-    if (setupSdCard()) copyToFs(LittleFS, SD, filepath, false);
+    // Faz backup no SD apenas se ele JA estiver montado. Evita chamar
+    // setupSdCard() (re-init SPI do cartao) a cada save, que travava a UI ao
+    // mudar config/cor. Com SD ausente, so grava na LittleFS.
+    if (sdcardMounted) copyToFs(LittleFS, SD, filepath, false);
 }
 
 void BruceConfig::factoryReset() {

@@ -49,7 +49,7 @@ public:
     int dimmerSet = 60;
     int bright = 100;
     bool automaticTimeUpdateViaNTP = true;
-    float tmz = 0;
+    float tmz = -3; // GMT-3 (Brasilia) como padrao
     bool dst = false;
     bool clock24hr = true;
     int soundEnabled = 1;

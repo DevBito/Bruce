@@ -460,6 +460,10 @@ void setup() {
         SAFE_STACK_BUFFER_SIZE / 4
     ); // Must be invoked before Serial.begin(). Default is 256 chars
     Serial.begin(115200);
+    // CDC nao-bloqueante: neste board o Serial vai pelo USB-CDC nativo. Com o
+    // timeout em 0 as escritas sao descartadas quando o host nao drena, em vez
+    // de travar o loop/UI (ex.: dump de config no saveFile enquanto conectado).
+    Serial.setTxTimeoutMs(0);
 
     log_d("Total heap: %d", ESP.getHeapSize());
     log_d("Free heap: %d", ESP.getFreeHeap());
