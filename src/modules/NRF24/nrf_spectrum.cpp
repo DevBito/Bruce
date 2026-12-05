@@ -3,11 +3,16 @@
 #include "core/mykeyboard.h"
 #include "core/spectrum_plot.h"
 
-#define CHANNELS 80
+#define CHANNELS 126 // 0..125 = banda completa 2.400..2.525 GHz
 uint8_t channel[CHANNELS];
 
 // The RPD accumulator settles toward 125, so that is full scale for the plot.
 #define NRF_FULL_SCALE 125
+
+// Leituras de RPD por canal em cada varredura: >1 da amplitude (0..N) em vez de
+// 1 bit, distinguindo sinal forte de fraco. Mais amostras = varredura mais lenta.
+#define NRF_SAMPLES_PER_CH 4
+#define NRF_DWELL_US 128
 
 // Sweeps the whole 2.4GHz band once and updates the smoothed per-channel
 // levels. Drawing lives in nrf_draw() so the WebUI can scan without a screen.
@@ -19,12 +24,18 @@ String scanChannels(bool web) {
 
     for (int i = 0; i < CHANNELS; i++) {
         NRFradio.setChannel(i);
-        NRFradio.startListening();
-        delayMicroseconds(128);
-        NRFradio.stopListening();
 
-        int rpd = NRFradio.testRPD() ? 1 : 0;
-        channel[i] = (channel[i] * 3 + rpd * NRF_FULL_SCALE) / 4;
+        // Varias leituras curtas: conta quantas detectam potencia (0..N).
+        int hits = 0;
+        for (int s = 0; s < NRF_SAMPLES_PER_CH; s++) {
+            NRFradio.startListening();
+            delayMicroseconds(NRF_DWELL_US);
+            NRFradio.stopListening();
+            if (NRFradio.testRPD()) hits++;
+        }
+        int level = (hits * NRF_FULL_SCALE) / NRF_SAMPLES_PER_CH; // 0..125
+
+        channel[i] = (channel[i] * 3 + level) / 4;
         rpdValues[i] = channel[i];
     }
 
@@ -59,7 +70,7 @@ static void nrf_envelope(const uint8_t *lvl, uint8_t *env, int plotW) {
 
 void nrf_spectrum() {
     SpectrumPlot plot;
-    if (!plot.begin("NRF Spectrum")) {
+    if (!plot.begin("NRF Spectrum", true)) { // true = colourmap estilo SDR/GQRX
         displayError("Out of memory", true);
         return;
     }
@@ -76,14 +87,17 @@ void nrf_spectrum() {
         return;
     }
 
-    // 2.400GHz to 2.479GHz, one tick every 20 channels
-    const int tickCount = 5;
+    // Marcadores de canais conhecidos (nrf ch -> rotulo) ao longo da banda:
+    // WiFi 2.4: ch1=2412(nrf12), ch6=2437(nrf37), ch11=2462(nrf62)
+    // BLE adv : ch37=2402(nrf2), ch38=2426(nrf26), ch39=2480(nrf80)
+    const int markerCh[] = {2, 12, 26, 37, 62, 80};
+    const char *markerLbl[] = {"B37", "W1", "B38", "W6", "W11", "B39"};
+    const int tickCount = sizeof(markerCh) / sizeof(markerCh[0]);
     int cols[tickCount];
     String labels[tickCount];
     for (int i = 0; i < tickCount; i++) {
-        int ch = i * (CHANNELS - 1) / (tickCount - 1);
-        cols[i] = ch * (plotW - 1) / (CHANNELS - 1);
-        labels[i] = String(2.400f + ch * 0.001f, 2);
+        cols[i] = markerCh[i] * (plotW - 1) / (CHANNELS - 1);
+        labels[i] = markerLbl[i];
     }
     plot.ruler(cols, labels, tickCount);
     plot.status("starting radio...");
