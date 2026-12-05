@@ -1,6 +1,7 @@
 #include "systeminfo.h"
 #include "core/display.h" // tft, drawMainBorderWithTitle, padprintln, cores
 #include "core/utils.h"   // getBattery(), formatBytes()
+#include <esp_heap_caps.h> // heap_caps_get_largest_free_block (bloco DMA)
 #include <globals.h>      // check(), *Press, returnToMenu, tftWidth/Height, FP/FM/LH
 
 // Formata o uptime (millis) em "Xd HH:MM:SS".
@@ -38,6 +39,10 @@ static void drawSystemInfo() {
     padprintln("[MEMORY]");
     padprintln("Heap free: " + formatBytes(ESP.getFreeHeap()));
     padprintln("Heap total: " + formatBytes(ESP.getHeapSize()));
+    // Maior bloco DMA interno contiguo: e o que o BLE/WiFi precisam p/ iniciar
+    // (>= 48 KB p/ BLE). Se cair abaixo disso, aparece "Low RAM".
+    padprintln("DMA free: " + formatBytes(heap_caps_get_free_size(MALLOC_CAP_DMA)));
+    padprintln("DMA block: " + formatBytes(heap_caps_get_largest_free_block(MALLOC_CAP_DMA)));
     if (ESP.getPsramSize() > 0) {
         padprintln("PSRAM free: " + formatBytes(ESP.getFreePsram()));
         padprintln("PSRAM total: " + formatBytes(ESP.getPsramSize()));
