@@ -37,7 +37,10 @@ constexpr bool FORCE_RADIO_TEARDOWN_ON_SWITCH = false;
 constexpr bool FORCE_RADIO_TEARDOWN_ON_SWITCH = true;
 #endif
 #else
-constexpr bool FORCE_RADIO_TEARDOWN_ON_SWITCH = false;
+// Fix "Low RAM" ao trocar entre funcoes BLE (e WiFi->BLE): era false. Com true,
+// toda entrada BLE chama stopBLEStack() + derruba WiFi antes de checar a RAM DMA
+// interna, liberando o stack da funcao anterior. (switch estava off por "untested")
+constexpr bool FORCE_RADIO_TEARDOWN_ON_SWITCH = true;
 #endif
 
 bool ble_scan_setup();
