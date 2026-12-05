@@ -96,6 +96,13 @@ void nrf_jammer() {
         bool safetyTimeoutReached = false;
         unsigned long jamStartMs = millis();
         uint8_t shuffled_idx[124];
+        // Linha "CH" ao vivo: mostra qual canal esta sendo atingido agora. Guarda
+        // onde desenhar (y + tamanho de fonte capturados no redraw) p/ reescrever
+        // so essa linha num intervalo, sem repintar a tela toda (travaria o jam).
+        unsigned long lastChDraw = 0;
+        int16_t chY = 0;
+        uint8_t chSize = FM;
+        uint8_t curCh = 0;
         if (CHECK_NRF_SPI(mode)) {
             NRFradio.setPALevel(RF24_PA_MAX);
             NRFradio.startConstCarrier(RF24_PA_MAX, 50);
@@ -149,6 +156,9 @@ void nrf_jammer() {
                 _modeName = _modeName.substring(0, 13);
                 padprintln("MODE : " + _modeName);
                 padprintln("HOP  : " + String(hopping_mode == 0 ? "Sequential " : "FHSS        "));
+                chY = tft.getCursorY();
+                padprintln("CH   :"); // reservada; preenchida ao vivo logo abaixo
+                lastChDraw = 0;        // forca o 1o desenho da linha CH ja neste ciclo
                 padprintln("");
                 padprintln("> Switch Mode: Next/Prev");
                 padprintln("> Hop Mode: Sel");
@@ -180,7 +190,20 @@ void nrf_jammer() {
             } else {
                 ch_idx = hopIndex;
             }
-            if (CHECK_NRF_SPI(mode)) { NRFradio.setChannel(modes[modeIndex].channels[ch_idx]); }
+            curCh = modes[modeIndex].channels[ch_idx];
+            if (CHECK_NRF_SPI(mode)) { NRFradio.setChannel(curCh); }
+
+            // Atualiza a linha CH ao vivo (num intervalo p/ nao flickerar nem
+            // travar o hop). nRF ch n -> 2.400 + n/1000 GHz.
+            if (millis() - lastChDraw >= 100) {
+                lastChDraw = millis();
+                tft.setTextSize(chSize);
+                tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
+                int16_t _h = tft.fontHeight();
+                tft.fillRect(BORDER_PAD_X, chY, tftWidth - BORDER_PAD_X - 8, _h, bruceConfig.bgColor);
+                tft.setCursor(BORDER_PAD_X, chY);
+                tft.print("CH   : " + String(curCh) + "   " + String(2.400f + curCh * 0.001f, 3) + " GHz");
+            }
 
             if (check(NextPress)) {
                 modeIndex++;
